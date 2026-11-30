@@ -1,4 +1,5 @@
 using AlgorithmsInterface
+using Dates: Second
 using Test
 
 # Give displayed type names a stable path outside the test runner's anonymous module.
@@ -34,6 +35,13 @@ end
 # This is a leaf, even though it has properties of its own.
 struct PlainValue
     number::Int
+end
+
+# A downstream criterion can supply its own plain-text display.
+struct CustomCriterion <: StoppingCriterion end
+function Base.show(io::IO, ::MIME"text/plain", ::CustomCriterion)::Nothing
+    print(io, "custom stopping condition")
+    return nothing
 end
 
 # Mutable solely so display can be tested against a self-reference.
@@ -88,6 +96,84 @@ end
     @test repr("text/plain", algorithm) == chomp(expected)
 end
 
+@testset "Stopping conditions with AND and OR" begin
+    iterations = StopAfterIteration(10)
+    time_limit = StopAfter(Second(30))
+
+    for (criterion, label) in (
+            (iterations & time_limit, "StopWhenAll (AND)"),
+            (iterations | time_limit, "StopWhenAny (OR)"),
+        )
+        expected = """
+        $(label)
+        ├─ $(sprint(show, StopAfterIteration))
+        │  └─ max_iterations: 10
+        └─ $(sprint(show, StopAfter))
+           └─ threshold: $(sprint(show, Second))(30)
+        """
+        @test repr("text/plain", criterion) == chomp(expected)
+        @test repr("text/plain", criterion; context = :compact => true) == label
+
+        algorithm = TreeFixtures.Inner(0.1, criterion)
+        expected = """
+        $(sprint(show, typeof(algorithm)))
+        ├─ step_size: 0.1
+        └─ stopping_criterion: $(label)
+           ├─ $(sprint(show, StopAfterIteration))
+           │  └─ max_iterations: 10
+           └─ $(sprint(show, StopAfter))
+              └─ threshold: $(sprint(show, Second))(30)
+        """
+        @test repr("text/plain", algorithm) == chomp(expected)
+    end
+
+    # Mixed operations retain their nesting and the following sibling's column.
+    for (criterion, outer_label, inner_label) in (
+            ((iterations & time_limit) | StopAfterIteration(100), "StopWhenAny (OR)", "StopWhenAll (AND)"),
+            ((iterations | time_limit) & StopAfterIteration(100), "StopWhenAll (AND)", "StopWhenAny (OR)"),
+        )
+        expected = """
+        $(outer_label)
+        ├─ $(inner_label)
+        │  ├─ $(sprint(show, StopAfterIteration))
+        │  │  └─ max_iterations: 10
+        │  └─ $(sprint(show, StopAfter))
+        │     └─ threshold: $(sprint(show, Second))(30)
+        └─ $(sprint(show, StopAfterIteration))
+           └─ max_iterations: 100
+        """
+        @test repr("text/plain", criterion) == chomp(expected)
+
+        algorithm = TreeFixtures.Outer(TreeFixtures.Inner(0.1, criterion), StopAfterIteration(200))
+        expected = """
+        $(sprint(show, typeof(algorithm)))
+        ├─ inner: $(sprint(show, typeof(algorithm.inner)))
+        │  ├─ step_size: 0.1
+        │  └─ stopping_criterion: $(outer_label)
+        │     ├─ $(inner_label)
+        │     │  ├─ $(sprint(show, StopAfterIteration))
+        │     │  │  └─ max_iterations: 10
+        │     │  └─ $(sprint(show, StopAfter))
+        │     │     └─ threshold: $(sprint(show, Second))(30)
+        │     └─ $(sprint(show, StopAfterIteration))
+        │        └─ max_iterations: 100
+        └─ stopping_criterion: $(sprint(show, StopAfterIteration))
+           └─ max_iterations: 200
+        """
+        @test repr("text/plain", algorithm) == chomp(expected)
+    end
+end
+
+@testset "The algorithm uses the criterion's display method" begin
+    algorithm = TreeFixtures.Inner(0.1, TreeFixtures.CustomCriterion())
+    expected = """
+    $(sprint(show, typeof(algorithm)))
+    ├─ step_size: 0.1
+    └─ stopping_criterion: custom stopping condition
+    """
+    @test repr("text/plain", algorithm) == chomp(expected)
+end
+
 @testset "A self-reference is truncated" begin
     cycle = TreeFixtures.Cycle(nothing)
     cycle.child = cycle
@@ -107,6 +193,7 @@ end
     for (value, printed) in (
             (0.125, "0.125"),
             ("hello", "\"hello\""),
+            ((1, 2), "(1, 2)"),
             (TreeFixtures.PlainValue(7), "$(sprint(show, TreeFixtures.PlainValue))(7)"),
         )
         algorithm = TreeFixtures.Leaf(value)

@@ -244,15 +244,6 @@ function indicates_convergence(::Type{StopWhenAll{TCriteria}}) where {TCriteria 
     return any(indicates_convergence, fieldtypes(TCriteria))
 end
 
-function Base.show(io::IO, ::MIME"text/plain", stop_when_all::StopWhenAll)
-    print(io, "StopWhenAll with the Stopping Criteria:")
-    for stopping_criterion in stop_when_all.criteria
-        print(io, "\n\t")
-        replace(io, sprint(show, stopping_criterion; context = io), "\n" => "\n\t") # increase indent
-    end
-    return nothing
-end
-
 """
     &(s1,s2)
     s1 & s2
@@ -306,15 +297,6 @@ criterion is what triggered, pass the accompanying [`GroupStoppingCriterionState
 """
 function indicates_convergence(::Type{StopWhenAny{TCriteria}}) where {TCriteria <: Tuple}
     return all(indicates_convergence, fieldtypes(TCriteria))
-end
-
-function Base.show(io::IO, ::MIME"text/plain", stop_when_any::StopWhenAny)
-    print(io, "StopWhenAny with the Stopping Criteria:")
-    for stopping_criterion in stop_when_any.criteria
-        print(io, "\n\t")
-        replace(io, sprint(show, stopping_criterion; context = io), "\n" => "\n\t") # increase indent
-    end
-    return nothing
 end
 
 """

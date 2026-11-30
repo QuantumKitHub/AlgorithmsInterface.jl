@@ -196,6 +196,28 @@ algorithm = HeronAlgorithm(StopAfterIteration(8))
 algorithm
 ```
 
+Combined stopping conditions expand into branches:
+
+```@example Heron
+using Dates: Second
+
+iterations = StopAfterIteration(10)
+time_limit = StopAfter(Second(30))
+HeronAlgorithm(iterations | time_limit)
+```
+
+Mixed AND/OR conditions retain their nesting:
+
+```@example Heron
+HeronAlgorithm((iterations & time_limit) | StopAfterIteration(100))
+```
+
+Stopping criteria also display on their own:
+
+```@example Heron
+(iterations & time_limit) | StopAfterIteration(100)
+```
+
 ```@docs
 Base.show(::IO, ::MIME"text/plain", ::Algorithm)
 ```
