@@ -44,6 +44,16 @@ function Base.show(io::IO, ::MIME"text/plain", ::CustomCriterion)::Nothing
     return nothing
 end
 
+# No custom display: the fallback must keep constructor-style printing.
+struct StopWhenStalled <: StoppingCriterion
+    window::Int
+    rtol::Float64
+end
+
+function relative_error(::Problem, ::Algorithm, state::State)::Float64
+    return abs(state.iterate)
+end
+
 # Mutable solely so display can be tested against a self-reference.
 mutable struct Cycle <: Algorithm
     child::Any
@@ -61,15 +71,12 @@ const TreeFixtures = AlgorithmTreeFixtures
     # Type headers follow Base.show, including parameters and default qualification.
     outer_name = sprint(show, typeof(algorithm))
     inner_name = sprint(show, typeof(algorithm.inner))
-    criterion_name = sprint(show, StopAfterIteration)
     unicode_tree = """
     $(outer_name)
     ├─ inner: $(inner_name)
     │  ├─ step_size: 0.1
-    │  └─ stopping_criterion: $(criterion_name)
-    │     └─ max_iterations: 10
-    └─ stopping_criterion: $(criterion_name)
-       └─ max_iterations: 20
+    │  └─ stopping_criterion: iteration >= 10
+    └─ stopping_criterion: iteration >= 20
     """
     @test repr("text/plain", algorithm) == chomp(unicode_tree)
 
@@ -88,80 +95,56 @@ end
     $(sprint(show, typeof(algorithm)))
     ├─ inner: $(sprint(show, typeof(algorithm.inner)))
     │  ├─ step_size: 0.1
-    │  └─ stopping_criterion: $(sprint(show, StopAfterIteration))
-    │     └─ max_iterations: 10
-    └─ stopping_criterion: $(sprint(show, StopAfterIteration))
-       └─ max_iterations: 10
+    │  └─ stopping_criterion: iteration >= 10
+    └─ stopping_criterion: iteration >= 10
     """
     @test repr("text/plain", algorithm) == chomp(expected)
 end
 
+@testset "Stopping descriptions" begin
+    @test repr("text/plain", StopAfterIteration(10)) == "iteration >= 10"
+    @test repr("text/plain", StopAfter(Second(30))) == "elapsed > 30 seconds"
+    @test repr("text/plain", StopWhenBelow(TreeFixtures.relative_error, 1e-8)) ==
+        "relative_error <= 1.0e-8"
+    @test repr("text/plain", TreeFixtures.StopWhenStalled(5, 1e-8)) ==
+        "Main.AlgorithmTreeFixtures.StopWhenStalled(5, 1.0e-8)"
+end
+
 @testset "Stopping conditions with AND and OR" begin
     iterations = StopAfterIteration(10)
-    time_limit = StopAfter(Second(30))
+    tolerance = StopWhenBelow(TreeFixtures.relative_error, 1e-8)
 
-    for (criterion, label) in (
-            (iterations & time_limit, "StopWhenAll (AND)"),
-            (iterations | time_limit, "StopWhenAny (OR)"),
+    for (criterion, description) in (
+            (iterations & tolerance, "(iteration >= 10 && relative_error <= 1.0e-8)"),
+            (iterations | tolerance, "(iteration >= 10 || relative_error <= 1.0e-8)"),
+            ((iterations & tolerance) | StopAfterIteration(100),
+                "((iteration >= 10 && relative_error <= 1.0e-8) || iteration >= 100)"),
+            ((iterations | tolerance) & StopAfterIteration(100),
+                "((iteration >= 10 || relative_error <= 1.0e-8) && iteration >= 100)"),
+            (iterations & (tolerance | StopAfterIteration(100)),
+                "(iteration >= 10 && (relative_error <= 1.0e-8 || iteration >= 100))"),
+            (TreeFixtures.CustomCriterion() | iterations,
+                "(custom stopping condition || iteration >= 10)"),
         )
-        expected = """
-        $(label)
-        ├─ $(sprint(show, StopAfterIteration))
-        │  └─ max_iterations: 10
-        └─ $(sprint(show, StopAfter))
-           └─ threshold: $(sprint(show, Second))(30)
-        """
-        @test repr("text/plain", criterion) == chomp(expected)
-        @test repr("text/plain", criterion; context = :compact => true) == label
-
-        algorithm = TreeFixtures.Inner(0.1, criterion)
-        expected = """
-        $(sprint(show, typeof(algorithm)))
-        ├─ step_size: 0.1
-        └─ stopping_criterion: $(label)
-           ├─ $(sprint(show, StopAfterIteration))
-           │  └─ max_iterations: 10
-           └─ $(sprint(show, StopAfter))
-              └─ threshold: $(sprint(show, Second))(30)
-        """
-        @test repr("text/plain", algorithm) == chomp(expected)
-    end
-
-    # Mixed operations retain their nesting and the following sibling's column.
-    for (criterion, outer_label, inner_label) in (
-            ((iterations & time_limit) | StopAfterIteration(100), "StopWhenAny (OR)", "StopWhenAll (AND)"),
-            ((iterations | time_limit) & StopAfterIteration(100), "StopWhenAll (AND)", "StopWhenAny (OR)"),
-        )
-        expected = """
-        $(outer_label)
-        ├─ $(inner_label)
-        │  ├─ $(sprint(show, StopAfterIteration))
-        │  │  └─ max_iterations: 10
-        │  └─ $(sprint(show, StopAfter))
-        │     └─ threshold: $(sprint(show, Second))(30)
-        └─ $(sprint(show, StopAfterIteration))
-           └─ max_iterations: 100
-        """
-        @test repr("text/plain", criterion) == chomp(expected)
+        @test repr("text/plain", criterion) == description
+        @test repr("text/plain", criterion; context = :compact => true) == description
 
         algorithm = TreeFixtures.Outer(TreeFixtures.Inner(0.1, criterion), StopAfterIteration(200))
         expected = """
         $(sprint(show, typeof(algorithm)))
         ├─ inner: $(sprint(show, typeof(algorithm.inner)))
         │  ├─ step_size: 0.1
-        │  └─ stopping_criterion: $(outer_label)
-        │     ├─ $(inner_label)
-        │     │  ├─ $(sprint(show, StopAfterIteration))
-        │     │  │  └─ max_iterations: 10
-        │     │  └─ $(sprint(show, StopAfter))
-        │     │     └─ threshold: $(sprint(show, Second))(30)
-        │     └─ $(sprint(show, StopAfterIteration))
-        │        └─ max_iterations: 100
-        └─ stopping_criterion: $(sprint(show, StopAfterIteration))
-           └─ max_iterations: 200
+        │  └─ stopping_criterion: $(description)
+        └─ stopping_criterion: iteration >= 200
         """
         @test repr("text/plain", algorithm) == chomp(expected)
     end
+
+    # Empty groups follow all/any; a single child needs no separator.
+    @test repr("text/plain", StopWhenAll()) == "true"
+    @test repr("text/plain", StopWhenAny()) == "false"
+    @test repr("text/plain", StopWhenAll(iterations)) == "(iteration >= 10)"
+    @test repr("text/plain", StopWhenAny(iterations)) == "(iteration >= 10)"
 end
 
 @testset "The algorithm uses the criterion's display method" begin

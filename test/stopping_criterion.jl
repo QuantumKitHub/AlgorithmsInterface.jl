@@ -195,14 +195,8 @@ end
     s1b = StopWhenAll([c1, c2])
     @test s1 == s1b
     @test s1 isa StoppingCriterion
-    expected = """
-    StopWhenAll (AND)
-    ├─ $(sprint(show, StopAfterIteration))
-    │  └─ max_iterations: 2
-    └─ $(sprint(show, StopAfter))
-       └─ threshold: Nanosecond(2)
-    """
-    @test repr("text/plain", s1; context = :module => @__MODULE__) == chomp(expected)
+    @test repr("text/plain", s1; context = :module => @__MODULE__) ==
+        "(iteration >= 2 && elapsed > 2 nanoseconds)"
     algorithm = AIT.DummyAlgorithm(s1)
     s1_state = initialize_state(problem, algorithm, s1)
 
@@ -245,14 +239,8 @@ end
     s1 = c1 | c2
     @test s1 isa StoppingCriterion
     @test s1 == StopWhenAny([c1, c2])
-    expected = """
-    StopWhenAny (OR)
-    ├─ $(sprint(show, StopAfterIteration))
-    │  └─ max_iterations: 2
-    └─ $(sprint(show, StopAfter))
-       └─ threshold: Second(1)
-    """
-    @test repr("text/plain", s1; context = :module => @__MODULE__) == chomp(expected)
+    @test repr("text/plain", s1; context = :module => @__MODULE__) ==
+        "(iteration >= 2 || elapsed > 1 second)"
     @test !indicates_convergence(s1)
 
     algorithm = AIT.DummyAlgorithm(s1)
