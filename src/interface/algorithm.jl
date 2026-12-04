@@ -31,24 +31,16 @@ function Base.show(io::IO, ::MIME"text/plain", algorithm::Algorithm)
     if get(io, :compact, false)
         print(io, "(…)")
     else
-        _show_children(io, algorithm, get(io, :tree_prefix, ""), get(io, :tree_depth, 0))
+        _show_children(io, algorithm, get(io, :tree_prefix, ""))
     end
     return nothing
 end
 
-const TREE_MAX_DEPTH = 20
-
 function _show_children(
-        io::IO, x::T, prefix::String = "", depth::Int = 0,
+        io::IO, x::T, prefix::String = "",
     ) where {T}
     names = propertynames(x)
     isempty(names) && return nothing
-
-    # Bound recursive configurations without tracking object identities.
-    if depth >= TREE_MAX_DEPTH
-        print(io, '\n', prefix, "…")
-        return nothing
-    end
 
     for (i, name) in enumerate(names)
         child = getproperty(x, name)
@@ -59,7 +51,7 @@ function _show_children(
 
         if child isa Algorithm || child isa StoppingCriterion
             child_prefix = prefix * (is_last ? "   " : "│  ")
-            child_io = IOContext(io, :tree_prefix => child_prefix, :tree_depth => depth + 1)
+            child_io = IOContext(io, :tree_prefix => child_prefix)
             show(child_io, MIME"text/plain"(), child)
         else
             show(io, child)

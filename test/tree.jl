@@ -54,10 +54,6 @@ function relative_error(::Problem, ::Algorithm, state::State)::Float64
     return abs(state.iterate)
 end
 
-# Mutable solely so display can be tested against a self-reference.
-mutable struct Cycle <: Algorithm
-    child::Any
-end
 end
 
 using Main: AlgorithmTreeFixtures
@@ -155,13 +151,6 @@ end
     └─ stopping_criterion: custom stopping condition
     """
     @test repr("text/plain", algorithm) == chomp(expected)
-end
-
-@testset "A self-reference is truncated" begin
-    cycle = TreeFixtures.Cycle(nothing)
-    cycle.child = cycle
-    tree = repr("text/plain", cycle)
-    @test endswith(tree, "…")
 end
 
 @testset "Public properties and ordinary leaf values" begin
