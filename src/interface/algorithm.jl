@@ -30,33 +30,20 @@ function Base.show(io::IO, ::MIME"text/plain", algorithm::Algorithm)
     print(io, sprint(show, typeof(algorithm)))
     if get(io, :compact, false)
         print(io, "(…)")
-    else
-        _show_children(io, algorithm, get(io, :tree_prefix, ""))
+        return nothing
     end
-    return nothing
-end
 
-function _show_children(
-        io::IO, x::T, prefix::String = "",
-    ) where {T}
-    names = propertynames(x)
-    isempty(names) && return nothing
-
+    names = propertynames(algorithm)
+    buffer = IOBuffer()
+    child_io = IOContext(buffer, io)
     for (i, name) in enumerate(names)
-        child = getproperty(x, name)
         is_last = i == length(names)
         connector = is_last ? "└─ " : "├─ "
+        prefix = is_last ? "   " : "│  "
 
-        print(io, '\n', prefix, connector, name, ": ")
-
-        if child isa Algorithm || child isa StoppingCriterion
-            child_prefix = prefix * (is_last ? "   " : "│  ")
-            child_io = IOContext(io, :tree_prefix => child_prefix)
-            show(child_io, MIME"text/plain"(), child)
-        else
-            show(io, child)
-        end
+        show(child_io, MIME"text/plain"(), getproperty(algorithm, name))
+        text = String(take!(buffer))
+        print(io, '\n', connector, name, ": ", replace(text, "\n" => "\n" * prefix))
     end
-
     return nothing
 end

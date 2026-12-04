@@ -37,6 +37,12 @@ struct PlainValue
     number::Int
 end
 
+struct MultilineValue end
+Base.show(io::IO, ::MIME"text/plain", ::MultilineValue) = print(io, "first line\nsecond line")
+
+struct MultilineCriterion <: StoppingCriterion end
+Base.show(io::IO, ::MIME"text/plain", ::MultilineCriterion) = print(io, "condition\ndetails")
+
 # A downstream criterion can supply its own plain-text display.
 struct CustomCriterion <: StoppingCriterion end
 function Base.show(io::IO, ::MIME"text/plain", ::CustomCriterion)::Nothing
@@ -149,6 +155,20 @@ end
     $(sprint(show, typeof(algorithm)))
     ├─ step_size: 0.1
     └─ stopping_criterion: custom stopping condition
+    """
+    @test repr("text/plain", algorithm) == chomp(expected)
+end
+
+@testset "Multiline children are indented by their parent" begin
+    inner = TreeFixtures.Leaf(TreeFixtures.MultilineValue())
+    algorithm = TreeFixtures.Outer(inner, TreeFixtures.MultilineCriterion())
+    expected = """
+    $(sprint(show, typeof(algorithm)))
+    ├─ inner: $(sprint(show, typeof(inner)))
+    │  └─ value: first line
+    │     second line
+    └─ stopping_criterion: condition
+       details
     """
     @test repr("text/plain", algorithm) == chomp(expected)
 end
