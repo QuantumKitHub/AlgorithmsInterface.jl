@@ -2,7 +2,7 @@ const TREE_MAX_DEPTH = 20
 
 function _show_children(
         io::IO, x::T, prefix::String = "", depth::Int = 0,
-    )::Nothing where {T}
+    ) where {T}
     names = propertynames(x)
     isempty(names) && return nothing
 
@@ -31,27 +31,27 @@ function _show_children(
     return nothing
 end
 
-function Base.show(io::IO, ::MIME"text/plain", x::StoppingCriterion)::Nothing
+function Base.show(io::IO, ::MIME"text/plain", x::StoppingCriterion)
     show(io, x)
     return nothing
 end
 
-Base.show(io::IO, ::MIME"text/plain", x::StopAfterIteration)::Nothing =
+Base.show(io::IO, ::MIME"text/plain", x::StopAfterIteration) =
     print(io, "iteration >= ", x.max_iterations)
 
-Base.show(io::IO, ::MIME"text/plain", x::StopAfter)::Nothing =
+Base.show(io::IO, ::MIME"text/plain", x::StopAfter) =
     print(io, "elapsed > ", x.threshold)
 
-Base.show(io::IO, ::MIME"text/plain", x::StopWhenBelow)::Nothing =
+Base.show(io::IO, ::MIME"text/plain", x::StopWhenBelow) =
     print(io, _quantity_name(x), " <= ", x.threshold)
 
-Base.show(io::IO, ::MIME"text/plain", x::StopWhenAll)::Nothing =
+Base.show(io::IO, ::MIME"text/plain", x::StopWhenAll) =
     _show_stopping_group(io, x.criteria, " && ", true)
 
-Base.show(io::IO, ::MIME"text/plain", x::StopWhenAny)::Nothing =
+Base.show(io::IO, ::MIME"text/plain", x::StopWhenAny) =
     _show_stopping_group(io, x.criteria, " || ", false)
 
-function _show_stopping_group(io::IO, criteria::Tuple, separator::String, empty_result::Bool)::Nothing
+function _show_stopping_group(io::IO, criteria::Tuple, separator::String, empty_result::Bool)
     if isempty(criteria)
         print(io, empty_result)
         return nothing
@@ -71,7 +71,7 @@ end
 
 Print an algorithm as a tree with short descriptions of its stopping criteria.
 """
-function Base.show(io::IO, ::MIME"text/plain", algorithm::Algorithm)::Nothing
+function Base.show(io::IO, ::MIME"text/plain", algorithm::Algorithm)
     print(io, sprint(show, typeof(algorithm)))
     if get(io, :compact, false)
         print(io, "(…)")
