@@ -232,7 +232,7 @@ end
 StopWhenAll(c::AbstractVector{<:StoppingCriterion}) = StopWhenAll(c...)
 
 Base.show(io::IO, ::MIME"text/plain", x::StopWhenAll) =
-    _show_stopping_group(io, x.criteria, " && ", true)
+    _show_stopping_group(io, x.criteria, "AND", true)
 
 @doc """
     indicates_convergence(::Type{<:StopWhenAll})
@@ -286,20 +286,26 @@ end
 StopWhenAny(c::AbstractVector{<:StoppingCriterion}) = StopWhenAny(c...)
 
 Base.show(io::IO, ::MIME"text/plain", x::StopWhenAny) =
-    _show_stopping_group(io, x.criteria, " || ", false)
+    _show_stopping_group(io, x.criteria, "OR", false)
 
-function _show_stopping_group(io::IO, criteria::Tuple, separator::String, empty_result::Bool)
+function _show_stopping_group(io::IO, criteria::Tuple, label::String, empty_result::Bool)
     if isempty(criteria)
         print(io, empty_result)
         return nothing
     end
 
-    print(io, '(')
+    print(io, label)
+    buffer = IOBuffer()
+    child_io = IOContext(buffer, io)
     for (i, criterion) in enumerate(criteria)
-        i > 1 && print(io, separator)
-        show(io, MIME"text/plain"(), criterion)
+        is_last = i == length(criteria)
+        connector = is_last ? "└─ " : "├─ "
+        prefix = is_last ? "   " : "│  "
+
+        show(child_io, MIME"text/plain"(), criterion)
+        text = String(take!(buffer))
+        print(io, '\n', connector, replace(text, "\n" => "\n" * prefix))
     end
-    print(io, ')')
     return nothing
 end
 

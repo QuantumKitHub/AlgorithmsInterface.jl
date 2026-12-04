@@ -117,36 +117,42 @@ end
     tolerance = StopWhenBelow(TreeFixtures.relative_error, 1e-8)
 
     for (criterion, description) in (
-            (iterations & tolerance, "(iteration >= 10 && relative_error <= 1.0e-8)"),
-            (iterations | tolerance, "(iteration >= 10 || relative_error <= 1.0e-8)"),
+            (iterations & tolerance, "AND\n├─ iteration >= 10\n└─ relative_error <= 1.0e-8"),
+            (iterations | tolerance, "OR\n├─ iteration >= 10\n└─ relative_error <= 1.0e-8"),
             ((iterations & tolerance) | StopAfterIteration(100),
-                "((iteration >= 10 && relative_error <= 1.0e-8) || iteration >= 100)"),
+                "OR\n├─ AND\n│  ├─ iteration >= 10\n│  └─ relative_error <= 1.0e-8\n└─ iteration >= 100"),
             ((iterations | tolerance) & StopAfterIteration(100),
-                "((iteration >= 10 || relative_error <= 1.0e-8) && iteration >= 100)"),
+                "AND\n├─ OR\n│  ├─ iteration >= 10\n│  └─ relative_error <= 1.0e-8\n└─ iteration >= 100"),
             (iterations & (tolerance | StopAfterIteration(100)),
-                "(iteration >= 10 && (relative_error <= 1.0e-8 || iteration >= 100))"),
+                "AND\n├─ iteration >= 10\n└─ OR\n   ├─ relative_error <= 1.0e-8\n   └─ iteration >= 100"),
             (TreeFixtures.CustomCriterion() | iterations,
-                "(custom stopping condition || iteration >= 10)"),
+                "OR\n├─ custom stopping condition\n└─ iteration >= 10"),
+            (TreeFixtures.MultilineCriterion() & TreeFixtures.MultilineCriterion(),
+                "AND\n├─ condition\n│  details\n└─ condition\n   details"),
         )
         @test repr("text/plain", criterion) == description
         @test repr("text/plain", criterion; context = :compact => true) == description
-
-        algorithm = TreeFixtures.Outer(TreeFixtures.Inner(0.1, criterion), StopAfterIteration(200))
-        expected = """
-        $(sprint(show, typeof(algorithm)))
-        ├─ inner: $(sprint(show, typeof(algorithm.inner)))
-        │  ├─ step_size: 0.1
-        │  └─ stopping_criterion: $(description)
-        └─ stopping_criterion: iteration >= 200
-        """
-        @test repr("text/plain", algorithm) == chomp(expected)
     end
 
-    # Empty groups follow all/any; a single child needs no separator.
     @test repr("text/plain", StopWhenAll()) == "true"
     @test repr("text/plain", StopWhenAny()) == "false"
-    @test repr("text/plain", StopWhenAll(iterations)) == "(iteration >= 10)"
-    @test repr("text/plain", StopWhenAny(iterations)) == "(iteration >= 10)"
+    @test repr("text/plain", StopWhenAll(iterations)) == "AND\n└─ iteration >= 10"
+    @test repr("text/plain", StopWhenAny(iterations)) == "OR\n└─ iteration >= 10"
+
+    criterion = (iterations & tolerance) | StopAfterIteration(100)
+    algorithm = TreeFixtures.Outer(TreeFixtures.Inner(0.1, criterion), StopAfterIteration(200))
+    expected = """
+    $(sprint(show, typeof(algorithm)))
+    ├─ inner: $(sprint(show, typeof(algorithm.inner)))
+    │  ├─ step_size: 0.1
+    │  └─ stopping_criterion: OR
+    │     ├─ AND
+    │     │  ├─ iteration >= 10
+    │     │  └─ relative_error <= 1.0e-8
+    │     └─ iteration >= 100
+    └─ stopping_criterion: iteration >= 200
+    """
+    @test repr("text/plain", algorithm) == chomp(expected)
 end
 
 @testset "The algorithm uses the criterion's display method" begin

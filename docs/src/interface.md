@@ -196,7 +196,7 @@ algorithm = HeronAlgorithm(StopAfterIteration(8))
 algorithm
 ```
 
-Stopping conditions use `&&` and `||`:
+Combined stopping conditions display as trees labelled `AND` and `OR`:
 
 ```@example Heron
 using Dates: Second
@@ -206,7 +206,7 @@ time_limit = StopAfter(Second(30))
 HeronAlgorithm(iterations | time_limit)
 ```
 
-Parentheses preserve nested conditions:
+Indentation shows how conditions are nested:
 
 ```@example Heron
 HeronAlgorithm((iterations & time_limit) | StopAfterIteration(100))
