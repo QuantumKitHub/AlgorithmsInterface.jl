@@ -31,11 +31,6 @@ function _show_children(
     return nothing
 end
 
-function Base.show(io::IO, ::MIME"text/plain", x::StoppingCriterion)
-    show(io, x)
-    return nothing
-end
-
 Base.show(io::IO, ::MIME"text/plain", x::StopAfterIteration) =
     print(io, "iteration >= ", x.max_iterations)
 
