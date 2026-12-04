@@ -231,6 +231,9 @@ struct StopWhenAll{TCriteria <: Tuple} <: StoppingCriterion
 end
 StopWhenAll(c::AbstractVector{<:StoppingCriterion}) = StopWhenAll(c...)
 
+Base.show(io::IO, ::MIME"text/plain", x::StopWhenAll) =
+    _show_stopping_group(io, x.criteria, " && ", true)
+
 @doc """
     indicates_convergence(::Type{<:StopWhenAll})
 
@@ -281,6 +284,24 @@ struct StopWhenAny{TCriteria <: Tuple} <: StoppingCriterion
     StopWhenAny(c::StoppingCriterion...) = new{typeof(c)}(c)
 end
 StopWhenAny(c::AbstractVector{<:StoppingCriterion}) = StopWhenAny(c...)
+
+Base.show(io::IO, ::MIME"text/plain", x::StopWhenAny) =
+    _show_stopping_group(io, x.criteria, " || ", false)
+
+function _show_stopping_group(io::IO, criteria::Tuple, separator::String, empty_result::Bool)
+    if isempty(criteria)
+        print(io, empty_result)
+        return nothing
+    end
+
+    print(io, '(')
+    for (i, criterion) in enumerate(criteria)
+        i > 1 && print(io, separator)
+        show(io, MIME"text/plain"(), criterion)
+    end
+    print(io, ')')
+    return nothing
+end
 
 @doc """
     indicates_convergence(::Type{<:StopWhenAny})
@@ -538,6 +559,9 @@ struct StopAfterIteration <: StoppingCriterion
     max_iterations::Int
 end
 
+Base.show(io::IO, ::MIME"text/plain", x::StopAfterIteration) =
+    print(io, "iteration >= ", x.max_iterations)
+
 """
     DefaultStoppingCriterionState <: StoppingCriterionState
 
@@ -636,6 +660,9 @@ struct StopAfter <: StoppingCriterion
         return s
     end
 end
+
+Base.show(io::IO, ::MIME"text/plain", x::StopAfter) =
+    print(io, "elapsed > ", x.threshold)
 
 @doc """
     StopAfterTimePeriodState <: StoppingCriterionState
@@ -748,6 +775,9 @@ struct StopWhenBelow{F, T <: Real} <: StoppingCriterion
     quantity::F
     threshold::T
 end
+
+Base.show(io::IO, ::MIME"text/plain", x::StopWhenBelow) =
+    print(io, _quantity_name(x), " <= ", x.threshold)
 
 _quantity_name(stop_when_below::StopWhenBelow) = _quantity_name(stop_when_below.quantity)
 _quantity_name(quantity) = "value"
