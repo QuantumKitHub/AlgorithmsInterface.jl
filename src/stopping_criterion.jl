@@ -231,6 +231,9 @@ struct StopWhenAll{TCriteria <: Tuple} <: StoppingCriterion
 end
 StopWhenAll(c::AbstractVector{<:StoppingCriterion}) = StopWhenAll(c...)
 
+Base.show(io::IO, ::MIME"text/plain", x::StopWhenAll) =
+    _show_stopping_group(io, x.criteria, "AND", true)
+
 @doc """
     indicates_convergence(::Type{<:StopWhenAll})
 
@@ -242,15 +245,6 @@ Note how this is the opposite quantifier from [`StopWhenAny`](@ref).
 """
 function indicates_convergence(::Type{StopWhenAll{TCriteria}}) where {TCriteria <: Tuple}
     return any(indicates_convergence, fieldtypes(TCriteria))
-end
-
-function Base.show(io::IO, ::MIME"text/plain", stop_when_all::StopWhenAll)
-    print(io, "StopWhenAll with the Stopping Criteria:")
-    for stopping_criterion in stop_when_all.criteria
-        print(io, "\n\t")
-        replace(io, sprint(show, stopping_criterion; context = io), "\n" => "\n\t") # increase indent
-    end
-    return nothing
 end
 
 """
@@ -291,6 +285,30 @@ struct StopWhenAny{TCriteria <: Tuple} <: StoppingCriterion
 end
 StopWhenAny(c::AbstractVector{<:StoppingCriterion}) = StopWhenAny(c...)
 
+Base.show(io::IO, ::MIME"text/plain", x::StopWhenAny) =
+    _show_stopping_group(io, x.criteria, "OR", false)
+
+function _show_stopping_group(io::IO, criteria::Tuple, label::String, empty_result::Bool)
+    if isempty(criteria)
+        print(io, empty_result)
+        return nothing
+    end
+
+    print(io, label)
+    buffer = IOBuffer()
+    child_io = IOContext(buffer, io)
+    for (i, criterion) in enumerate(criteria)
+        is_last = i == length(criteria)
+        connector = is_last ? "└─ " : "├─ "
+        prefix = is_last ? "   " : "│  "
+
+        show(child_io, MIME"text/plain"(), criterion)
+        text = String(take!(buffer))
+        print(io, '\n', connector, replace(text, "\n" => "\n" * prefix))
+    end
+    return nothing
+end
+
 @doc """
     indicates_convergence(::Type{<:StopWhenAny})
 
@@ -306,15 +324,6 @@ criterion is what triggered, pass the accompanying [`GroupStoppingCriterionState
 """
 function indicates_convergence(::Type{StopWhenAny{TCriteria}}) where {TCriteria <: Tuple}
     return all(indicates_convergence, fieldtypes(TCriteria))
-end
-
-function Base.show(io::IO, ::MIME"text/plain", stop_when_any::StopWhenAny)
-    print(io, "StopWhenAny with the Stopping Criteria:")
-    for stopping_criterion in stop_when_any.criteria
-        print(io, "\n\t")
-        replace(io, sprint(show, stopping_criterion; context = io), "\n" => "\n\t") # increase indent
-    end
-    return nothing
 end
 
 """
@@ -556,6 +565,9 @@ struct StopAfterIteration <: StoppingCriterion
     max_iterations::Int
 end
 
+Base.show(io::IO, ::MIME"text/plain", x::StopAfterIteration) =
+    print(io, "iteration >= ", x.max_iterations)
+
 """
     DefaultStoppingCriterionState <: StoppingCriterionState
 
@@ -654,6 +666,9 @@ struct StopAfter <: StoppingCriterion
         return s
     end
 end
+
+Base.show(io::IO, ::MIME"text/plain", x::StopAfter) =
+    print(io, "elapsed > ", x.threshold)
 
 @doc """
     StopAfterTimePeriodState <: StoppingCriterionState
@@ -766,6 +781,9 @@ struct StopWhenBelow{F, T <: Real} <: StoppingCriterion
     quantity::F
     threshold::T
 end
+
+Base.show(io::IO, ::MIME"text/plain", x::StopWhenBelow) =
+    print(io, _quantity_name(x), " <= ", x.threshold)
 
 _quantity_name(stop_when_below::StopWhenBelow) = _quantity_name(stop_when_below.quantity)
 _quantity_name(quantity) = "value"
