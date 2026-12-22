@@ -195,8 +195,8 @@ end
     s1b = StopWhenAll([c1, c2])
     @test s1 == s1b
     @test s1 isa StoppingCriterion
-    @test sprint((io, x) -> show(io, MIME"text/plain"(), x), s1; context = :module => @__MODULE__) ==
-        "StopWhenAll with the Stopping Criteria:\n\tStopAfterIteration(2)\n\tStopAfter(Nanosecond(2))"
+    @test repr("text/plain", s1; context = :module => @__MODULE__) ==
+        "(iteration >= 2 && elapsed > 2 nanoseconds)"
     algorithm = AIT.DummyAlgorithm(s1)
     s1_state = initialize_state(problem, algorithm, s1)
 
@@ -239,8 +239,8 @@ end
     s1 = c1 | c2
     @test s1 isa StoppingCriterion
     @test s1 == StopWhenAny([c1, c2])
-    @test sprint((io, x) -> show(io, MIME"text/plain"(), x), s1; context = :module => @__MODULE__) ==
-        "StopWhenAny with the Stopping Criteria:\n\tStopAfterIteration(2)\n\tStopAfter(Second(1))"
+    @test repr("text/plain", s1; context = :module => @__MODULE__) ==
+        "(iteration >= 2 || elapsed > 1 second)"
     @test !indicates_convergence(s1)
 
     algorithm = AIT.DummyAlgorithm(s1)
